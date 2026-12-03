@@ -68,10 +68,6 @@ public enum Platform: String, Codable {
         }
     }
     
-    public func isNewerThan(_ other: Platform) -> Bool {
-        return self.generation > other.generation
-    }
-    
     public func isNewerThanOrEqual(_ other: Platform) -> Bool {
         return self.generation >= other.generation
     }

@@ -148,7 +148,10 @@ public class Network: Module {
     private var usageReader: UsageReader? = nil
     private var processReader: ProcessReader? = nil
     private var connectivityReader: ConnectivityReader? = nil
-    
+
+    // 记录每个 icon widget 当前应用的连接图标符号("" 为默认模块图标),避免每秒重复刷新
+    private var connectionIconSymbols: [ObjectIdentifier: String] = [:]
+
     private let ipUpdater = NSBackgroundActivityScheduler(identifier: "eu.exelban.Stats.Network.IP")
     
     private var widgetActivationThresholdState: Bool {
@@ -275,6 +278,7 @@ public class Network: Module {
             switch w.item {
             case let widget as SpeedWidget: widget.setValue(input: download, output: upload)
             case let widget as NetworkChart: widget.setValue(upload: Double(upload), download: Double(download))
+            case let widget as IconWidget: self.updateConnectionIcon(widget, value: value)
             case let widget as TextWidget:
                 var text = self.textValue
                 let pairs = TextWidget.parseText(text)
@@ -372,7 +376,53 @@ public class Network: Module {
             }
         }
     }
-    
+
+    // 根据连接类型与"连接图标样式"设置,将 icon widget 的图标切换为对应的 SF Symbol;
+    // 未连接或不满足条件时恢复默认模块图标。临时连接/共享网络暂无对应状态来源,开关先保留。
+    private func updateConnectionIcon(_ widget: IconWidget, value: Network_Usage) {
+        var symbol: String? = nil
+        if value.status, let type = value.connectionType {
+            switch type {
+            case .ethernet:
+                if Store.shared.bool(key: "Net_wifiIconForEthernet", defaultValue: false) {
+                    symbol = "wifi"
+                }
+            case .wifi:
+                if Store.shared.bool(key: "Net_wifiIconForHotspot", defaultValue: false),
+                   let ssid = value.wifiDetails.ssid, Self.isHotspotSSID(ssid) {
+                    symbol = "personalhotspot"
+                }
+            default: break
+            }
+        }
+
+        let id = ObjectIdentifier(widget)
+        let desired = symbol ?? ""
+        guard self.connectionIconSymbols[id] != desired else { return }
+        self.connectionIconSymbols[id] = desired
+
+        let configuration = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
+        let image: NSImage?
+        if let symbol {
+            image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
+        } else {
+            image = self.config.icon?.withSymbolConfiguration(configuration) ?? self.config.icon
+        }
+        guard let image else { return }
+
+        let width = ceil(image.size.width) + (2*Constants.Widget.margin.x)
+        DispatchQueue.main.async {
+            guard let imageView = widget.subviews.compactMap({ $0 as? NSImageView }).first else { return }
+            imageView.image = image
+            widget.setWidth(width)
+        }
+    }
+
+    private static func isHotspotSSID(_ ssid: String) -> Bool {
+        let name = ssid.lowercased()
+        return name.hasPrefix("iphone") || name.contains("personal hotspot") || name.contains("热点")
+    }
+
     private func setIPUpdater() {
         self.ipUpdater.invalidate()
         

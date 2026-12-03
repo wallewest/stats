@@ -74,6 +74,12 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
     private var baseValue: String = "byte"
     private var speedUnitValue: String = NetworkSpeedUnitAuto
     private var textValue: String = "$addr.public - $status"
+    private var wifiIconForEthernetState: Bool = false
+    private var wifiIconForHotspotState: Bool = false
+    private var wifiIconForTemporaryState: Bool = false
+    private var wifiIconForSharingState: Bool = false
+    private var showLocalIPState: Bool = false
+    private var showWiFiInCombinedDetail: Bool = true
     
     public var callback: (() -> Void) = {}
     public var callbackWhenUpdateNumberOfProcesses: (() -> Void) = {}
@@ -116,6 +122,12 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
         self.baseValue = Store.shared.string(key: "\(self.title)_base", defaultValue: self.baseValue)
         self.speedUnitValue = networkSpeedUnit(from: Store.shared.string(key: "\(self.title)_speedUnit", defaultValue: self.speedUnitValue)).key
         self.textValue = Store.shared.string(key: "\(self.title)_textWidgetValue", defaultValue: self.textValue)
+        self.wifiIconForEthernetState = Store.shared.bool(key: "Net_wifiIconForEthernet", defaultValue: self.wifiIconForEthernetState)
+        self.wifiIconForHotspotState = Store.shared.bool(key: "Net_wifiIconForHotspot", defaultValue: self.wifiIconForHotspotState)
+        self.wifiIconForTemporaryState = Store.shared.bool(key: "Net_wifiIconForTemporary", defaultValue: self.wifiIconForTemporaryState)
+        self.wifiIconForSharingState = Store.shared.bool(key: "Net_wifiIconForSharing", defaultValue: self.wifiIconForSharingState)
+        self.showLocalIPState = Store.shared.bool(key: "Net_showLocalIP", defaultValue: self.showLocalIPState)
+        self.showWiFiInCombinedDetail = Store.shared.bool(key: "Net_showWiFiInCombinedDetail", defaultValue: self.showWiFiInCombinedDetail)
         
         super.init(frame: NSRect.zero)
         self.orientation = .vertical
@@ -260,6 +272,36 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
                 }
             ]))
         }
+
+        self.addArrangedSubview(PreferencesSection([
+            PreferencesRow("显示内网 IP", component: self.switchView(
+                action: #selector(self.toggleShowLocalIP),
+                state: self.showLocalIPState
+            )),
+            PreferencesRow(localizedString("合并详情显示 Wi-Fi"), component: self.switchView(
+                action: #selector(self.toggleShowWiFiInCombinedDetail),
+                state: self.showWiFiInCombinedDetail
+            ))
+        ]))
+
+        self.addArrangedSubview(PreferencesSection(title: "连接图标样式", subtitle: "", [
+            PreferencesRow("有以太网连接时显示 Wi-Fi 图标", component: self.switchView(
+                action: #selector(self.toggleWifiIconForEthernet),
+                state: self.wifiIconForEthernetState
+            )),
+            PreferencesRow("个人热点连接时显示热点图标", component: self.switchView(
+                action: #selector(self.toggleWifiIconForHotspot),
+                state: self.wifiIconForHotspotState
+            )),
+            PreferencesRow("临时连接时显示 Wi-Fi 图标", component: self.switchView(
+                action: #selector(self.toggleWifiIconForTemporary),
+                state: self.wifiIconForTemporaryState
+            )),
+            PreferencesRow("共享网络时显示 Wi-Fi 图标", component: self.switchView(
+                action: #selector(self.toggleWifiIconForSharing),
+                state: self.wifiIconForSharingState
+            ))
+        ]))
     }
     
     private func inputField(id: String, value: String, placeholder: String) -> NSTextField {
@@ -387,5 +429,31 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
         if self.connectivityMode == .http {
             self.connectivityHostField?.stringValue = self.connectivityHTTPHost
         }
+    }
+
+    @objc func toggleShowLocalIP(_ sender: NSControl) {
+        self.showLocalIPState = controlState(sender)
+        Store.shared.set(key: "Net_showLocalIP", value: self.showLocalIPState)
+    }
+    @objc func toggleShowWiFiInCombinedDetail(_ sender: NSControl) {
+        self.showWiFiInCombinedDetail = controlState(sender)
+        Store.shared.set(key: "Net_showWiFiInCombinedDetail", value: self.showWiFiInCombinedDetail)
+        NotificationCenter.default.post(name: .combinedDetailVisibilityChanged, object: nil)
+    }
+    @objc func toggleWifiIconForEthernet(_ sender: NSControl) {
+        self.wifiIconForEthernetState = controlState(sender)
+        Store.shared.set(key: "Net_wifiIconForEthernet", value: self.wifiIconForEthernetState)
+    }
+    @objc func toggleWifiIconForHotspot(_ sender: NSControl) {
+        self.wifiIconForHotspotState = controlState(sender)
+        Store.shared.set(key: "Net_wifiIconForHotspot", value: self.wifiIconForHotspotState)
+    }
+    @objc func toggleWifiIconForTemporary(_ sender: NSControl) {
+        self.wifiIconForTemporaryState = controlState(sender)
+        Store.shared.set(key: "Net_wifiIconForTemporary", value: self.wifiIconForTemporaryState)
+    }
+    @objc func toggleWifiIconForSharing(_ sender: NSControl) {
+        self.wifiIconForSharingState = controlState(sender)
+        Store.shared.set(key: "Net_wifiIconForSharing", value: self.wifiIconForSharingState)
     }
 }

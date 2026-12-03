@@ -11,6 +11,7 @@
 
 import Cocoa
 import Kit
+import IOKit.ps
 
 internal class UsageReader: Reader<Battery_Usage> {
     private var service: io_connect_t = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
@@ -113,6 +114,13 @@ internal class UsageReader: Reader<Battery_Usage> {
         
         self.usage.timeToEmpty = list[kIOPSTimeToEmptyKey] as? Int ?? 0
         self.usage.timeToCharge = list[kIOPSTimeToFullChargeKey] as? Int ?? 0
+        
+        if self.usage.isBatteryPowered && self.usage.timeToEmpty <= 0 {
+            let estimate = IOPSGetTimeRemainingEstimate()
+            if estimate.isFinite && estimate >= 60 {
+                self.usage.timeToEmpty = Int(estimate / 60)
+            }
+        }
         
         if self.usage.powerSource == "AC Power" {
             self.usage.timeOnACPower = Date()

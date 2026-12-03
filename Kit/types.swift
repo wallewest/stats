@@ -298,6 +298,7 @@ public typealias colorZones = (orange: Double, red: Double)
 public extension Notification.Name {
     static let toggleSettings = Notification.Name("toggleSettings")
     static let toggleModule = Notification.Name("toggleModule")
+    static let combinedDetailVisibilityChanged = Notification.Name("combinedDetailVisibilityChanged")
     static let togglePopup = Notification.Name("togglePopup")
     static let popupVisibilityChanged = Notification.Name("popupVisibilityChanged")
     static let toggleWidget = Notification.Name("toggleWidget")

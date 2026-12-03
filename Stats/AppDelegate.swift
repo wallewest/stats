@@ -19,6 +19,7 @@ import Battery
 import Sensors
 import GPU
 import Bluetooth
+import Audio
 import Clock
 import Remote
 
@@ -28,10 +29,11 @@ var modules: [Module] = [
     GPU(),
     RAM(),
     Disk(),
-    Sensors(),
     Network(),
     Battery(),
     Bluetooth(),
+    Sensors(),
+    Audio(),
     Clock(),
     Remote()
 ]
@@ -83,6 +85,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         }
         self.defaultValues()
         self.icon()
+        if Store.shared.bool(key: "appIcon_dockStatusIcon", defaultValue: false) {
+            DockIconStatus.shared.setActive(true)
+        }
         
         NotificationCenter.default.addObserver(self, selector: #selector(self.listenForAppPause), name: .pause, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.handleToggleSettings), name: .toggleSettings, object: nil)
@@ -100,6 +105,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         
         info("Stats started in \((startingPoint.timeIntervalSinceNow * -1).rounded(toPlaces: 4)) seconds")
         self.startTS = Date()
+
+        SelfTest.run()
     }
     
     func applicationWillTerminate(_ aNotification: Notification) {

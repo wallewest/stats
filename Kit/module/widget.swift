@@ -28,7 +28,50 @@ public enum widget_t: String {
     case state = "state"
     case text = "text"
     case icon = "icon"
-    
+    case wifiIcon = "wifi"
+    case btRing = "bt_ring"
+    case speaker = "speaker"
+
+    /// The menu bar widget family, used by the merged panel to decide how a
+    /// widget is folded. Keeping the list here (rather than sprinkling `switch`
+    /// statements over the popup) means a new widget always has an explicit
+    /// home and cannot silently disappear when merging is switched on.
+    public enum Family: String {
+        /// A pure status glyph with no numeric/string readout of its own.
+        case icon
+        /// A single numeric/string reading that can be merged into a readout.
+        case readout
+        /// A graph or other visual that is left alone by the compact strip.
+        case graphic
+        /// Free-form text supplied by the user.
+        case text
+    }
+
+    public var family: Family {
+        switch self {
+        case .icon, .wifiIcon, .btRing, .speaker, .battery, .state:
+            return .icon
+        case .mini, .speed, .memory, .tachometer, .batteryDetails, .stack:
+            return .readout
+        case .lineChart, .barChart, .pieChart, .networkChart:
+            return .graphic
+        case .text, .label, .unknown:
+            return .text
+        }
+    }
+
+    /// Icons that the merged Trio gauge draws itself. Only these may be
+    /// removed when "merge icons" is on; numeric widgets (network speed,
+    /// battery percentage, …) never belong to this set.
+    public var mergedGaugeIcon: Bool {
+        switch self {
+        case .icon, .wifiIcon, .btRing, .speaker, .battery:
+            return true
+        default:
+            return false
+        }
+    }
+
     public func new(module: String, config: NSDictionary, defaultWidget: widget_t, icon: NSImage? = nil) -> SWidget? {
         guard let widgetConfig: NSDictionary = config[self.rawValue] as? NSDictionary else { return nil }
         
@@ -69,6 +112,12 @@ public enum widget_t: String {
             return TextWidget(title: module, preview: preview)
         case .icon:
             return IconWidget(title: module, config: widgetConfig, icon: icon, preview: preview)
+        case .wifiIcon:
+            return WiFiIconWidget(title: module, preview: preview)
+        case .btRing:
+            return BluetoothRingWidget(title: module, preview: preview)
+        case .speaker:
+            return SpeakerWidget(title: module, preview: preview)
         default: return nil
         }
     }
@@ -136,6 +185,9 @@ public enum widget_t: String {
         case .state: return localizedString("State widget")
         case .text: return localizedString("Text widget")
         case .icon: return localizedString("Icon widget")
+        case .wifiIcon: return localizedString("Wi-Fi icon widget")
+        case .btRing: return localizedString("Bluetooth ring widget")
+        case .speaker: return localizedString("Speaker widget")
         default: return ""
         }
     }
@@ -330,9 +382,10 @@ public class SWidget {
                 DispatchQueue.main.async(execute: {
                     self.menuBarItem?.autosaveName = "\(self.module)_\(self.type.rawValue)"
                 })
-                if self.item.frame.origin.x != self.originX {
-                    self.item.setFrameOrigin(NSPoint(x: self.originX, y: self.item.frame.origin.y))
-                }
+                // place the widget at its x origin, centered vertically in the status item
+                let barHeight = max(self.menuBarItem?.button?.bounds.height ?? 0, Constants.Widget.height)
+                let y = max(0, (barHeight - self.item.frame.height)/2)
+                self.item.setFrameOrigin(NSPoint(x: self.originX, y: y))
                 self.menuBarItem?.button?.addSubview(self.item)
                 self.menuBarItem?.button?.image = NSImage()
                 self.menuBarItem?.button?.toolTip = "\(localizedString(self.module)): \(self.type.name())"
@@ -501,14 +554,17 @@ public class MenuBar {
     
     private func recalculateWidth() {
         guard self.oneView, self.active else { return }
-        
+
         let w = self.activeWidgets.isEmpty ? 0 : self.activeWidgets.map({ $0.item.frame.width }).reduce(0, +) +
             (CGFloat(self.activeWidgets.count - 1) * Constants.Widget.spacing) +
             Constants.Widget.spacing * 2
         self.menuBarItem?.length = w
-        self.view.setFrameOrigin(NSPoint(x: 0, y: 0))
+        // center the widget strip vertically in the status item, whatever its height
+        let buttonHeight = self.menuBarItem?.button?.bounds.height ?? 0
+        let y = max(0, (buttonHeight - Constants.Widget.height)/2)
+        self.view.setFrameOrigin(NSPoint(x: 0, y: y))
         self.view.setFrameSize(NSSize(width: w, height: Constants.Widget.height))
-        
+
         self.view.recalculate(self.sortedWidgets)
         self.callback?()
     }

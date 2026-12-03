@@ -296,7 +296,7 @@ public class StatusBadgeView: NSStackView {
     public override var intrinsicContentSize: CGSize {
         return CGSize(width: max(self.minimumWidth, self.labelField.intrinsicContentSize.width + 8), height: self.bounds.height)
     }
-    
+
     private var color: CGColor {
         if let status {
             return status ? NSColor.systemGreen.cgColor : NSColor.systemRed.cgColor
@@ -1505,7 +1505,9 @@ public class PreferencesSection: NSStackView {
         }
         
         self.container.orientation = .vertical
-        self.container.setHuggingPriority(.required, for: .horizontal)
+        // The visible card must follow the section's width instead of hugging
+        // its own intrinsic size, otherwise the settings page looks narrow.
+        self.container.setContentHuggingPriority(.defaultLow, for: .horizontal)
         self.container.wantsLayer = true
         self.container.layer?.backgroundColor = NSColor.quaternaryLabelColor.withAlphaComponent(0.025).cgColor
         self.container.layer?.cornerRadius = Constants.Settings.margin
@@ -1517,6 +1519,9 @@ public class PreferencesSection: NSStackView {
         )
         self.container.spacing = Constants.Settings.margin/1.25
         self.addArrangedSubview(self.container)
+        NSLayoutConstraint.activate([
+            self.container.widthAnchor.constraint(equalTo: self.widthAnchor)
+        ])
         
         for item in components {
             self.add(item)
@@ -1558,6 +1563,13 @@ public class PreferencesSection: NSStackView {
     
     public func setSubtitle(_ value: String) {
         self.subtitleField?.stringValue = value
+    }
+
+    /// Make every row stretch to the section width. By default a vertical
+    /// stack centres rows that don't declare their own width, which leaves
+    /// custom rows (device lists) shrunk into the middle of the settings page.
+    public func fillRowsWidth() {
+        self.container.alignment = .width
     }
     
     public func add(_ view: NSView) {
@@ -1613,7 +1625,7 @@ public class PreferencesSection: NSStackView {
     }
 }
 
-private class PreferencesSeparator: NSView {
+public class PreferencesSeparator: NSView {
     public init() {
         super.init(frame: .zero)
         self.wantsLayer = true
@@ -1688,8 +1700,8 @@ public class PreferencesRow: NSStackView {
         
         if let description {
             let field: NSTextField = TextView()
-            field.font = NSFont.systemFont(ofSize: 12, weight: .regular)
-            field.textColor = .secondaryLabelColor
+            field.font = NSFont.systemFont(ofSize: 10, weight: .regular)
+            field.textColor = .tertiaryLabelColor
             field.stringValue = description
             view.addArrangedSubview(field)
             view.addArrangedSubview(NSView())

@@ -94,6 +94,19 @@ open class Module {
         get { Store.shared.int(key: "\(self.name)_position", defaultValue: 0) }
         set { Store.shared.set(key: "\(self.name)_position", value: newValue) }
     }
+    /// Whether this module is allowed to contribute a card to the merged detail
+    /// panel. Independent from `enabled`: disabling only this switch removes the
+    /// card from the merged panel while the menu bar widget stays untouched.
+    public var showInCombinedDetail: Bool {
+        get { Store.shared.bool(key: "\(self.name)_combinedDetail", defaultValue: true) }
+        set {
+            Store.shared.set(key: "\(self.name)_combinedDetail", value: newValue)
+            NotificationCenter.default.post(
+                name: .combinedDetailVisibilityChanged, object: nil,
+                userInfo: ["module": self.name, "state": newValue]
+            )
+        }
+    }
     public var userDefaults: UserDefaults? = UserDefaults(suiteName: "\(Bundle.main.object(forInfoDictionaryKey: "TeamId") as! String).eu.exelban.Stats.widgets")
     
     public var popupKeyboardShortcut: [UInt16] { self.popupView?.keyboardShortcut ?? [] }

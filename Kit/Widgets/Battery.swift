@@ -451,10 +451,30 @@ public class BatteryWidget: WidgetWrapper {
                 state: self.chargerIconInside
             ))
         ]))
-        
+
+        if self.title == "Battery" {
+            view.addArrangedSubview(PreferencesSection([
+                PreferencesRow(localizedString("Ring thickness"), component: self.selectView(
+                    action: #selector(self.changeRingStroke),
+                    items: [
+                        KeyValue_t(key: "light", value: "Light"),
+                        KeyValue_t(key: "regular", value: "Regular"),
+                        KeyValue_t(key: "bold", value: "Bold")
+                    ],
+                    selected: Store.shared.string(key: "appIcon_ringStroke", defaultValue: "regular")
+                ))
+            ]))
+        }
+
         return view
     }
-    
+
+    @objc private func changeRingStroke(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? String else { return }
+        Store.shared.set(key: "appIcon_ringStroke", value: key)
+        NotificationCenter.default.post(name: Notification.Name("appIconRingStrokeChanged"), object: nil)
+    }
+
     @objc private func toggleAdditional(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
         self.additional = key

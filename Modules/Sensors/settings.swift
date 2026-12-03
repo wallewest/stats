@@ -127,6 +127,27 @@ internal class Settings: NSStackView, Settings_v {
         }
         
         var buttonList: [KeyValue_t] = []
+        // The same physical cores can be reported twice: once with detailed
+        // names (CPU performance/efficiency/super core N, GPU core N) and once
+        // as a generic numbered list (CPU core N / GPU N). Keep the detailed
+        // set and drop the redundant numbered block.
+        func coreSeries(_ name: String) -> (family: String, index: String)? {
+            let raw = name.lowercased()
+            let digits = raw.components(separatedBy: CharacterSet.decimalDigits.inverted)
+                .filter({ !$0.isEmpty }).last ?? ""
+            guard !digits.isEmpty else { return nil }
+            if raw.contains("performance core") { return ("cpu-p", digits) }
+            if raw.contains("efficiency core") { return ("cpu-e", digits) }
+            if raw.contains("super core") { return ("cpu-s", digits) }
+            if raw.contains("gpu core") || raw.hasPrefix("gpu ") { return ("gpu", digits) }
+            if raw.hasPrefix("cpu core ") || raw.hasPrefix("cpu ") { return ("cpu-any", digits) }
+            return nil
+        }
+        let detailedFamilies = Set(sensors.compactMap({ coreSeries($0.name)?.family }).filter({ $0 != "cpu-any" }))
+        // SMC and HID expose the same sensor under different names, so the
+        // identity is based on the core family/index rather than the localized
+        // label (which also differs between languages).
+        var seenSensors: Set<String> = []
         types.forEach { (typ: SensorType) in
             let section = PreferencesSection(title: localizedString(typ.rawValue))
             section.identifier = NSUserInterfaceItemIdentifier("sensor")
@@ -140,13 +161,27 @@ internal class Settings: NSStackView, Settings_v {
             }
             groups.forEach { (group: SensorGroup) in
                 filtered.filter{ $0.group == group }.forEach { (s: Sensor_p) in
+                    let name = localizedString(s.name)
+                    if let series = coreSeries(s.name), series.family == "cpu-any",
+                       detailedFamilies.contains(where: { $0.hasPrefix("cpu-") }) {
+                        // Generic "CPU core 1…12" rows duplicate the detailed
+                        // performance/efficiency/super core rows above them.
+                        return
+                    }
+                    let identity: String
+                    if let series = coreSeries(s.name) {
+                        identity = "\(typ.rawValue)|\(series.family)|\(series.index)"
+                    } else {
+                        identity = "\(typ.rawValue)|\(name.lowercased())"
+                    }
+                    guard seenSensors.insert(identity).inserted else { return }
                     let btn = self.switchView(
                         action: #selector(self.toggleSensor),
                         state: s.state
                     )
                     btn.identifier = NSUserInterfaceItemIdentifier(rawValue: s.key)
-                    section.add(PreferencesRow(localizedString(s.name), component: btn))
-                    buttonList.append(KeyValue_t(key: s.key, value: "\(localizedString(typ.rawValue)) - \(s.name)"))
+                    section.add(PreferencesRow(name, component: btn))
+                    buttonList.append(KeyValue_t(key: s.key, value: "\(localizedString(typ.rawValue)) - \(name)"))
                 }
             }
             

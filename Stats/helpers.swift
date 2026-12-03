@@ -336,7 +336,8 @@ extension AppDelegate {
     }
     
     internal func icon() {
-        if self.pauseState {
+        let showAppIcon = self.pauseState || Store.shared.bool(key: "appIcon_menuBarIcon", defaultValue: false)
+        if showAppIcon {
             guard self.menuBarItem == nil else { return }
             
             self.menuBarItem = NSStatusBar.system.statusItem(withLength: AppIcon.size.width)

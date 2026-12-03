@@ -99,6 +99,53 @@ extension CWChannel {
     }
 }
 
+// 获取默认路由接口的 IPv4 地址(参考 StatusTrio 的 LocalIPController 实现,已简化)
+// 优先使用系统主接口(State:/Network/Global/IPv4 的 PrimaryInterface),若为 VPN 隧道
+// 或无地址,则回退到第一个有非 link-local IPv4 的物理接口
+internal func primaryInterfaceIPv4Address() -> String? {
+    let virtualPrefixes = ["utun", "ipsec", "ppp", "tun", "tap", "gif", "stf", "wg"]
+
+    var primary: String? = nil
+    if let global = SCDynamicStoreCopyValue(nil, "State:/Network/Global/IPv4" as CFString),
+       let name = global["PrimaryInterface"] as? String {
+        primary = name
+    }
+
+    var interfaceAddresses: UnsafeMutablePointer<ifaddrs>? = nil
+    guard getifaddrs(&interfaceAddresses) == 0 else { return nil }
+    defer { freeifaddrs(interfaceAddresses) }
+
+    var fallback: String? = nil
+    var pointer = interfaceAddresses
+    while let current = pointer {
+        defer { pointer = current.pointee.ifa_next }
+        guard let addr = current.pointee.ifa_addr, addr.pointee.sa_family == UInt8(AF_INET) else {
+            continue
+        }
+        let name = String(cString: current.pointee.ifa_name)
+        guard !name.hasPrefix("lo"),
+              !virtualPrefixes.contains(where: { name.hasPrefix($0) }) else {
+            continue
+        }
+
+        var ip = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+        guard getnameinfo(addr, socklen_t(addr.pointee.sa_len), &ip, socklen_t(ip.count), nil, socklen_t(0), NI_NUMERICHOST) == 0 else {
+            continue
+        }
+        let ipStr = String(cString: ip)
+        guard !ipStr.isEmpty, !ipStr.hasPrefix("169.254") else { continue }
+
+        if name == primary {
+            return ipStr
+        }
+        if fallback == nil {
+            fallback = ipStr
+        }
+    }
+
+    return fallback
+}
+
 internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationManagerDelegate {
     private var reachability: Reachability = Reachability(start: true)
     private let variablesQueue = DispatchQueue(label: "eu.exelban.NetworkUsageReader")

@@ -105,10 +105,6 @@ public class Bluetooth: Module {
             self?.batteryCallback(value)
         }
         
-        self.settingsView.callback = { [weak self] in
-            self?.devicesReader?.read()
-        }
-        
         self.setReaders([self.devicesReader])
     }
     
@@ -118,7 +114,6 @@ public class Bluetooth: Module {
         let active = value.filter{ $0.isPaired || ($0.isConnected && !$0.batteryLevel.isEmpty) }
         DispatchQueue.main.async(execute: {
             self.popupView.batteryCallback(active)
-            self.settingsView.setList(active)
             self.notificationsView.callback(active)
         })
         

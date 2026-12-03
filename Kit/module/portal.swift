@@ -77,13 +77,27 @@ open class PortalWrapper: NSStackView, Portal_p {
 
 public class PortalHeader: NSStackView {
     private let name: String
-    
+
     public init(_ name: String) {
         self.name = name
-        
+
         super.init(frame: NSRect.zero)
         self.heightAnchor.constraint(equalToConstant: 20).isActive = true
-        
+
+        // the module rune in front of the title, same style as the bluetooth
+        // and wifi glyphs of the detail panel (CPU, GPU, RAM, Network)
+        if let glyph = Self.rune(for: name) {
+            let icon = NSImageView()
+            icon.image = glyph
+            icon.contentTintColor = .labelColor
+            icon.translatesAutoresizingMaskIntoConstraints = false
+            self.addArrangedSubview(icon)
+            NSLayoutConstraint.activate([
+                icon.widthAnchor.constraint(equalToConstant: 20),
+                icon.heightAnchor.constraint(equalToConstant: 20),
+            ])
+        }
+
         let title = NSTextField()
         title.isEditable = false
         title.isSelectable = false
@@ -112,6 +126,17 @@ public class PortalHeader: NSStackView {
         self.addArrangedSubview(title)
         self.addArrangedSubview(NSView())
         self.addArrangedSubview(settings)
+    }
+
+    // the detail panel runes for the four module portals (see TrioGlyphSource)
+    private static func rune(for name: String) -> NSImage? {
+        switch name {
+        case "CPU": return TrioGlyphSource.cpu.image()
+        case "GPU": return TrioGlyphSource.gpu.image()
+        case "RAM": return TrioGlyphSource.memory.image()
+        case "Network": return TrioGlyphSource.network.image()
+        default: return nil
+        }
     }
     
     required init?(coder: NSCoder) {

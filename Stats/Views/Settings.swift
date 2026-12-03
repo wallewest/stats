@@ -339,8 +339,6 @@ private class SidebarView: NSStackView {
     
     private var dashboardIcon: NSImage { NSImage(systemSymbolName: "circle.grid.3x3.fill", accessibilityDescription: nil)! }
     private var settingsIcon: NSImage { iconFromSymbol(name: "gear", scale: .large) }
-    private var bugIcon: NSImage { iconFromSymbol(name: "ladybug", scale: .large) }
-    private var supportIcon: NSImage { iconFromSymbol(name: "heart.fill", scale: .large) }
     private var pauseIcon: NSImage { iconFromSymbol(name: "pause.fill", scale: .large) }
     private var resumeIcon: NSImage { iconFromSymbol(name: "play.fill", scale: .large) }
     private var closeIcon: NSImage { iconFromSymbol(name: "power", scale: .large) }
@@ -375,8 +373,6 @@ private class SidebarView: NSStackView {
         self.pauseButton = pauseButton
         
         additionalButtons.addArrangedSubview(self.makeButton(title: localizedString("Settings"), image: self.settingsIcon, action: #selector(self.openSettings)))
-        additionalButtons.addArrangedSubview(self.makeButton(title: localizedString("Support the application"), image: self.supportIcon, action: #selector(self.donate)))
-        additionalButtons.addArrangedSubview(self.makeButton(title: localizedString("Report a bug"), image: self.bugIcon, action: #selector(self.reportBug)))
         additionalButtons.addArrangedSubview(pauseButton)
         additionalButtons.addArrangedSubview(self.makeButton(title: localizedString("Close application"), image: self.closeIcon, action: #selector(self.closeApp)))
         
@@ -476,10 +472,6 @@ private class SidebarView: NSStackView {
     
     @objc private func openSettings() {
         NotificationCenter.default.post(name: .openModuleSettings, object: nil, userInfo: ["module": "Settings"])
-    }
-    
-    @objc private func reportBug() {
-        NSWorkspace.shared.open(URL(string: "https://github.com/exelban/stats/issues/new?template=bug_report.yml")!)
     }
     
     @objc private func donate(_ sender: NSButton) {

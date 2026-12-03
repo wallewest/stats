@@ -101,6 +101,31 @@ open class Window: NSStackView {
     
     private var enableControl: NSControl?
     private var oneViewBtn: NSSwitch?
+    private var combinedDetailSwitch: NSSwitch?
+    
+    private var combinedDetailState: Bool {
+        get { Store.shared.bool(key: "\(self.config.name)_combinedDetail", defaultValue: true) }
+        set {
+            Store.shared.set(key: "\(self.config.name)_combinedDetail", value: newValue)
+            NotificationCenter.default.post(
+                name: .combinedDetailVisibilityChanged, object: nil,
+                userInfo: ["module": self.config.name, "state": newValue]
+            )
+        }
+    }
+    
+    private func combinedDetailRow() -> NSView {
+        let toggle = self.switchView(action: #selector(self.toggleCombinedDetail(_:)), state: self.combinedDetailState)
+        toggle.identifier = NSUserInterfaceItemIdentifier("combinedDetailSwitch")
+        self.combinedDetailSwitch = toggle
+        return PreferencesSection([
+            PreferencesRow(localizedString("Show in combined details"), component: toggle)
+        ])
+    }
+    
+    @objc private func toggleCombinedDetail(_ sender: NSSwitch) {
+        self.combinedDetailState = sender.state == .on
+    }
     
     private let noWidgetsView: EmptyView = EmptyView(msg: localizedString("No available widgets to configure"))
     private let noPopupSettingsView: EmptyView = EmptyView(msg: localizedString("No options to configure for the popup in this module"))
@@ -293,6 +318,8 @@ open class Window: NSStackView {
                 view.addArrangedSubview(settingsView)
             }
             
+            view.addArrangedSubview(self.combinedDetailRow())
+            
             return view
         }
         
@@ -387,12 +414,19 @@ open class Window: NSStackView {
     private func loadModuleSettings() {
         self.moduleSettingsContainer?.subviews.forEach{ $0.removeFromSuperview() }
         
+        // The combined-details switch belongs to the module's first tab, right
+        // below its own settings, rather than floating at the bottom of every tab.
+        let moduleStack = NSStackView()
+        moduleStack.orientation = .vertical
+        moduleStack.spacing = Constants.Settings.margin
         if let settingsView = self.moduleSettings {
             settingsView.load(widgets: self.widgets.filter{ $0.isActive }.map{ $0.type })
-            self.moduleSettingsContainer?.addArrangedSubview(settingsView)
+            moduleStack.addArrangedSubview(settingsView)
         } else {
-            self.moduleSettingsContainer?.addArrangedSubview(NSView())
+            moduleStack.addArrangedSubview(NSView())
         }
+        moduleStack.addArrangedSubview(self.combinedDetailRow())
+        self.moduleSettingsContainer?.addArrangedSubview(moduleStack)
     }
     private func loadWidgetSettings() {
         self.widgetSettingsContainer?.subviews.forEach{ $0.removeFromSuperview() }

@@ -240,6 +240,39 @@ public class SpeedWidget: WidgetWrapper {
         return width
     }
     
+    // The width reserved for one value row: computed from the widest value the
+    // current unit mode can produce, so the menu bar item NEVER changes width
+    // when a speed crosses into three digits (which pushed the neighbours).
+    private static var reservationCache: [String: CGFloat] = [:]
+
+    static func valueReservationWidth(units: Bool, unit: String, base: DataSizeBase, font: NSFont) -> CGFloat {
+        let key = "\(units)|\(unit)|\(base.rawValue)|\(font.pointSize)|\(font.fontDescriptor.symbolicTraits.rawValue)"
+        if let cached = reservationCache[key] { return cached }
+
+        let candidates: [Int64]
+        if unit == NetworkSpeedUnitAuto {
+            // every magnitude the auto unit can produce
+            candidates = [
+                999 * 1024,
+                1023 * 1024,
+                999 * 1024 * 1024,
+                1023 * 1024 * 1024,
+                999 * 1024 * 1024 * 1024,
+                1023 * 1024 * 1024 * 1024,
+            ]
+        } else {
+            candidates = [9999999999]
+        }
+        let width = candidates
+            .map { Units(bytes: $0).getReadableSpeed(base: base, unit: unit, omitUnits: !units) }
+            .map { $0.size(withAttributes: [.font: font]).width }
+            .max()?
+            .rounded(.up) ?? (units ? 58 : 32)
+        let result = width + 2 + (Constants.Widget.margin.x * 2)
+        reservationCache[key] = result
+        return result
+    }
+
     private func drawValue(_ value: Int64, offset: CGPoint, color: NSColor) -> CGFloat {
         var rowWidth: CGFloat = self.unitsState ? 58 : 32
         let height: CGFloat = self.frame.height
@@ -257,9 +290,7 @@ public class SpeedWidget: WidgetWrapper {
             string: Units(bytes: value).getReadableSpeed(base: self.base, unit: self.speedUnit, omitUnits: !self.unitsState),
             attributes: inputStringAttributes
         )
-        if self.speedUnit != NetworkSpeedUnitAuto {
-            rowWidth = max(rowWidth, value.size().width.rounded(.up) + (Constants.Widget.margin.x*2))
-        }
+        rowWidth = Self.valueReservationWidth(units: self.unitsState, unit: self.speedUnit, base: self.base, font: NSFont.systemFont(ofSize: 11, weight: .regular))
         let rect = CGRect(x: offset.x, y: (height-size)/2 + offset.y + 1, width: rowWidth - (Constants.Widget.margin.x*2), height: size)
         value.draw(with: rect)
         
@@ -375,9 +406,7 @@ public class SpeedWidget: WidgetWrapper {
                 string: Units(bytes: self.outputValue).getReadableSpeed(base: self.base, unit: self.speedUnit, omitUnits: !self.unitsState),
                 attributes: outputStringAttributes
             )
-            if self.speedUnit != NetworkSpeedUnitAuto {
-                rowWidth = max(rowWidth, max(input.size().width, output.size().width).rounded(.up) + (Constants.Widget.margin.x*2))
-            }
+            rowWidth = Self.valueReservationWidth(units: self.unitsState, unit: self.speedUnit, base: self.base, font: NSFont.systemFont(ofSize: 9, weight: .light))
             
             var rect = CGRect(x: Constants.Widget.margin.x + x, y: inputY, width: rowWidth - (Constants.Widget.margin.x*2), height: rowHeight)
             input.draw(with: rect)

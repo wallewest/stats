@@ -383,7 +383,9 @@ internal class Popup: PopupWrapper {
             self.adapterVoltageField?.toolTip = "\(localizedString("Charging")): \((Double(value.chargingVoltage)/1000).roundTo(decimalPlaces: 2)) V"
         }
         
-        self.powerField?.stringValue = "\(abs(value.batteryPower).roundTo(decimalPlaces: 2)) W"
+        let signedPower = abs(value.batteryPower) * (value.current < 0 ? -1 : 1)
+        self.powerField?.stringValue = "\(signedPower.roundTo(decimalPlaces: 2)) W"
+        self.powerField?.toolTip = localizedString("Positive while charging, negative while discharging")
         self.currentField?.stringValue = "\(value.current) mA"
         self.voltageField?.stringValue = "\(value.voltage.roundTo(decimalPlaces: 2)) V"
         

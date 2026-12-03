@@ -53,13 +53,19 @@ internal class Popup: PopupWrapper {
     
     private var addressView: NSStackView? = nil
     private var localIPField: ValueField? = nil
+    private var innerIPField: ValueField? = nil
+    private var innerIPView: NSView? = nil
     private var publicIPv4Field: ValueField? = nil
     private var publicIPv6Field: ValueField? = nil
     private var publicIPv4View: NSView? = nil
     private var publicIPv6View: NSView? = nil
     private var publicIPState: Bool = true
     private var emojiCCState: Bool = true
-    
+
+    private var showLocalIPState: Bool {
+        Store.shared.bool(key: "Net_showLocalIP", defaultValue: false)
+    }
+
     private var processesView: NSView? = nil
     private var processes: ProcessesView? = nil
     
@@ -180,6 +186,8 @@ internal class Popup: PopupWrapper {
         self.dnsServersField = nil
         self.addressView = nil
         self.localIPField = nil
+        self.innerIPField = nil
+        self.innerIPView = nil
         self.publicIPv4Field = nil
         self.publicIPv6Field = nil
         self.publicIPv4View = nil
@@ -416,7 +424,14 @@ internal class Popup: PopupWrapper {
         
         ipV4.2.removeFromSuperview()
         ipV6.2.removeFromSuperview()
-        
+
+        let innerIP = popupRow(view, title: "内网 IP:", value: localizedString("Unknown"))
+        self.innerIPField = innerIP.1
+        self.innerIPView = innerIP.2
+        if !self.showLocalIPState {
+            innerIP.2.removeFromSuperview()
+        }
+
         self.addressView = view
         return view
     }
@@ -586,7 +601,24 @@ internal class Popup: PopupWrapper {
         if self.localIPField?.stringValue != privateIP {
             self.localIPField?.stringValue = privateIP
         }
-        
+
+        if let view = self.addressView, let row = self.innerIPView {
+            if self.showLocalIPState {
+                if row.superview == nil || view.arrangedSubviews.last !== row {
+                    row.removeFromSuperview()
+                    view.addArrangedSubview(row)
+                    resized = true
+                }
+                let ip = primaryInterfaceIPv4Address() ?? localizedString("Unknown")
+                if self.innerIPField?.stringValue != ip {
+                    self.innerIPField?.stringValue = ip
+                }
+            } else if row.superview != nil {
+                row.removeFromSuperview()
+                resized = true
+            }
+        }
+
         if let view = self.publicIPv4View {
             if let addr = value.raddr.v4 {
                 if view.superview == nil {

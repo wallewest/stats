@@ -126,7 +126,8 @@ public class GPU: Module {
     public init() {
         self.popupView = Popup(.GPU)
         self.settingsView = Settings(.GPU)
-        self.portalView = Portal(.GPU, height: 70)
+        // same body height as the CPU portal: ring + five readings + history chart
+        self.portalView = Portal(.GPU, height: 120)
         self.notificationsView = Notifications(.GPU)
         self.previewView = Preview(.GPU)
         

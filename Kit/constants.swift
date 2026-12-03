@@ -62,7 +62,8 @@ public enum ModuleType: Int {
     case bluetooth
     case clock
     case remote
-    
+    case audio
+
     case combined
     
     public var stringValue: String {
@@ -77,6 +78,7 @@ public enum ModuleType: Int {
         case .bluetooth: return "Bluetooth"
         case .clock: return "Clock"
         case .remote: return "Remote"
+        case .audio: return "Audio"
         case .combined: return ""
         }
     }
