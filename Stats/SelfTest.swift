@@ -53,6 +53,8 @@ enum SelfTest {
                 delay = scheduleBluetoothProbe(delay)
             case "popupCycle":
                 delay = schedulePopupCycle(delay)
+            case "metrics":
+                delay = scheduleMetrics(delay)
             default:
                 log("unknown test: \(test)")
             }
@@ -898,6 +900,25 @@ enum SelfTest {
         return result == KERN_SUCCESS ? Double(info.phys_footprint) / 1048576 : -1
     }
 
+    /// Draws the merged metric strip with two pairs of readings ("CPU 10%" /
+    /// "GPU 17%" and "RAM 77%" / "SSD 29%") so the alignment of the two rows
+    /// can be checked without capturing the menu bar.
+    private static func scheduleMetrics(_ delay: TimeInterval) -> TimeInterval {
+        after(delay, {
+            guard let combined = (NSApp.delegate as? AppDelegate)?.combinedView else {
+                log("metrics: combinedView missing")
+                return
+            }
+            let dumped = combined.debugMetricsSnapshot(
+                cells: [(.CPU, "CPU"), (.GPU, "GPU"), (.RAM, "RAM"), (.disk, "SSD")],
+                values: [.CPU: 0.10, .GPU: 0.17, .RAM: 0.77, .disk: 0.29],
+                name: "merged_metrics"
+            )
+            log("metrics: merged_metrics.png written=\(dumped)")
+        })
+        return delay + 3
+    }
+
     /// Opens and closes the detail panel a few times and writes the footprint
     /// after every step: the panel used to keep ~60 MB resident for the rest of
     /// the session, this is the check that it gives the memory back.
@@ -946,6 +967,11 @@ enum SelfTest {
             }
         })
         return delay + 24
+    }
+
+    /// Renders one view on its own with the same pipeline the dumps use.
+    static func debugDump(_ view: NSView, name: String) -> Bool {
+        self.dump(view, name: name)
     }
 
     /// CBManagerAuthorization has no printable form and its raw values are

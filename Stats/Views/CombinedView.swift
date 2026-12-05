@@ -548,6 +548,21 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate, NSPopoverDel
         return self.menuBarItem?.button?.frame.width ?? 0
     }
 
+    // used by SelfTest: draws the merged metric strip on its own, so the two
+    // rows of a pair can be compared without a screen capture
+    internal func debugMetricsSnapshot(
+        cells: [(ModuleType, String)],
+        values: [ModuleType: Double],
+        name: String
+    ) -> Bool {
+        let strip = CompactMetricsView(cells: cells)
+        for (module, value) in values {
+            strip.setValue(for: module, with: value)
+        }
+        strip.frame = NSRect(x: 0, y: 0, width: strip.frame.width, height: Constants.Widget.height)
+        return SelfTest.debugDump(strip, name: name)
+    }
+
     // The detail panel is presented in a plain NSPopover, exactly like the
     // Status Trio panel: the system's own popover material provides the
     // frosted-glass transparency, no extra layers on top of it.
@@ -858,7 +873,7 @@ private final class CompactMetricsView: NSView {
 
     private static func readout(for cell: (ModuleType, String), texts: [ModuleType: String], values: [ModuleType: Double]) -> String {
         if let text = texts[cell.0] { return text }
-        return values[cell.0].map({ "\(Int($0 * 100))%" }) ?? "--"
+        return values[cell.0].map({ "\(Int(($0 * 100).rounded()))%" }) ?? "--"
     }
 
     private static func measure(
@@ -870,15 +885,29 @@ private final class CompactMetricsView: NSView {
         // the column width constant while the value ticks (7 % ↔ 72 %). Only a
         // three-digit 100 % is wider, and the monotonic width below absorbs it.
         let minimumValue = ("00%" as NSString).size(withAttributes: [.font: Self.valueFont]).width
-        return cells.map { cell in
+        var columns = cells.map { cell in
             let title = (cell.1 as NSString).size(withAttributes: [.font: Self.titleFont]).width
             let value = max(
                 minimumValue,
                 (Self.readout(for: cell, texts: texts, values: values) as NSString)
                     .size(withAttributes: [.font: Self.valueFont]).width
             )
-            return (title, value)
+            return (title: title, value: value)
         }
+        // Both rows of a pair share one title column and one value column:
+        // "RAM" is wider than "SSD", and drawing the readout right after each
+        // row's own title started the two numbers at different x positions.
+        var index = 0
+        while index < columns.count {
+            let count = min(2, columns.count - index)
+            let title = (0..<count).map({ columns[index + $0].title }).max() ?? 0
+            let value = (0..<count).map({ columns[index + $0].value }).max() ?? 0
+            for offset in 0..<count {
+                columns[index + offset] = (title: title, value: value)
+            }
+            index += 2
+        }
+        return columns
     }
 
     private static func columnWidth(_ column: (title: CGFloat, value: CGFloat)) -> CGFloat {
@@ -959,16 +988,27 @@ private final class CompactMetricsView: NSView {
                 let column = self.columns[index + offset]
                 let y = rowY[offset]
 
-                let title = cell.1 as NSString
                 let value = self.values[cell.0]
                 let readout = Self.readout(for: cell, texts: self.texts, values: self.values) as NSString
 
-                // Both rows of a group start at the same x, so titles line up.
-                title.draw(at: NSPoint(x: x + self.columnPadding, y: y + (rowHeight - 9) / 2),
-                           withAttributes: [.font: titleFont, .foregroundColor: foreground.withAlphaComponent(0.7)])
+                // Both rows share the title column, and the readouts are
+                // right aligned inside the shared value column, so "77%" and
+                // "29%" end on the same x whether the title is RAM or SSD.
+                // "SSD" is a little narrower than "RAM"; the extra tracking
+                // stretches the shorter title to the same width, so the two
+                // rows form one block instead of a ragged left label column.
+                let natural = (cell.1 as NSString).size(withAttributes: [.font: titleFont]).width
+                let extra = max(0, column.title - natural)
+                let kern = extra > 0 && cell.1.count > 1 ? extra / CGFloat(cell.1.count) : 0
+                NSAttributedString(string: cell.1, attributes: [
+                    .font: titleFont,
+                    .foregroundColor: foreground.withAlphaComponent(0.7),
+                    .kern: kern,
+                ]).draw(at: NSPoint(x: x + self.columnPadding, y: y + (rowHeight - 9) / 2))
+                let readoutWidth = readout.size(withAttributes: [.font: valueFont]).width
                 readout.draw(
                     at: NSPoint(
-                        x: x + self.columnPadding + column.title + self.clusterGap,
+                        x: x + self.columnPadding + column.title + self.clusterGap + (column.value - readoutWidth),
                         y: y + (rowHeight - 11) / 2
                     ),
                     withAttributes: [.font: valueFont, .foregroundColor: (value ?? 0) > 0.9 ? NSColor.systemRed : foreground]
