@@ -55,6 +55,8 @@ enum SelfTest {
                 delay = schedulePopupCycle(delay)
             case "metrics":
                 delay = scheduleMetrics(delay)
+            case "procCheck":
+                delay = scheduleProcessCheck(delay)
             default:
                 log("unknown test: \(test)")
             }
@@ -903,6 +905,53 @@ enum SelfTest {
     /// Draws the merged metric strip with two pairs of readings ("CPU 10%" /
     /// "GPU 17%" and "RAM 77%" / "SSD 29%") so the alignment of the two rows
     /// can be checked without capturing the menu bar.
+    /// The "Top processes" list sits inside a settings card. Every row
+    /// (header included) must span the card's width so the columns stay in
+    /// line and nothing shifts when a process name changes length.
+    private static func scheduleProcessCheck(_ delay: TimeInterval) -> TimeInterval {
+        after(delay, {
+            (settingsWindow() as? SettingsWindow)?.open(module: "Network")
+        })
+        after(delay + 3, {
+            guard let window = settingsWindow(), let root = window.contentView else {
+                check(false, "procCheck: settings window missing")
+                return
+            }
+            let views = allSubviews(root)
+            guard let list = views.compactMap({ $0 as? ProcessesView }).first else {
+                check(false, "procCheck: ProcessesView missing")
+                return
+            }
+            root.layoutSubtreeIfNeeded()
+            let section = allSubviews(root).compactMap({ $0 as? PreferencesSection }).first(where: {
+                allSubviews($0).contains(where: { $0 === list })
+            })
+            let rows = list.arrangedSubviews
+            log("procCheck: list=\(list.frame) section=\(section?.frame ?? .zero) rows=\(rows.count)")
+            check(rows.count >= 2, "procCheck: header and rows present")
+            if let section {
+                check(list.frame.width >= section.frame.width - 40,
+                      "procCheck: list fills card (\(list.frame.width) vs \(section.frame.width))")
+            }
+            if let first = rows.first {
+                let aligned = rows.allSatisfy { abs($0.frame.width - first.frame.width) < 1.5 && abs($0.frame.minX - first.frame.minX) < 0.5 }
+                check(aligned, "procCheck: rows share one width and origin")
+                // columns of the header and the first data row must start at the same x
+                let headerColumns = first.subviews.map { $0.frame }
+                if let dataRow = rows.dropFirst().first {
+                    let dataColumns = dataRow.subviews.map { $0.frame }
+                    check(headerColumns.count == dataColumns.count, "procCheck: same column count")
+                    let columnsAligned = zip(headerColumns, dataColumns).allSatisfy { abs($0.minX - $1.minX) < 0.5 }
+                    check(columnsAligned, "procCheck: header and row columns share x positions")
+                }
+            }
+        })
+        after(delay + 4, {
+            (settingsWindow() as? SettingsWindow)?.setIsVisible(false)
+        })
+        return delay
+    }
+
     private static func scheduleMetrics(_ delay: TimeInterval) -> TimeInterval {
         after(delay, {
             guard let combined = (NSApp.delegate as? AppDelegate)?.combinedView else {

@@ -237,6 +237,16 @@ public struct DiskSize {
     }
 }
 
+/// Caption colour for labels drawn on translucent surfaces (popovers, the
+/// combined panel, module portals). The system's `.secondaryLabelColor`
+/// resolves to a very low alpha in vibrant contexts (≈35% on macOS 26), so
+/// over a light backdrop seen through a popover it nearly disappears. Mixing
+/// 0.75 of the primary label colour keeps captions readable on both
+/// appearances while still sitting below values in the hierarchy.
+public var panelLabelColor: NSColor {
+    NSColor.labelColor.withAlphaComponent(0.75)
+}
+
 public class LabelField: NSTextField {
     public init(frame: NSRect = NSRect.zero, _ label: String = "", size: CGFloat = 12) {
         super.init(frame: frame)
@@ -249,7 +259,7 @@ public class LabelField: NSTextField {
         self.canDrawSubviewsIntoLayer = true
         
         self.stringValue = label
-        self.textColor = .secondaryLabelColor
+        self.textColor = panelLabelColor
         self.alignment = .natural
         self.font = NSFont.systemFont(ofSize: size, weight: .regular)
         
@@ -1489,12 +1499,16 @@ var isDarkMode: Bool {
 public class PreferencesSection: NSStackView {
     private let container: NSStackView = NSStackView()
     private var subtitleField: NSTextField?
+    private var pinRowsToWidth: Bool = false
     
     public init(title: String = "", subtitle: String = "", id: String? = nil, _ components: [NSView] = []) {
         super.init(frame: .zero)
         
         self.orientation = .vertical
-        self.setHuggingPriority(.required, for: .horizontal)
+        // Sections are stretched to their container's width (preview pages,
+        // settings pages); a required hugging priority fought that constraint
+        // and left the cards at their intrinsic width.
+        self.setHuggingPriority(.defaultLow, for: .horizontal)
         self.spacing = 0
         if let id {
             self.identifier = NSUserInterfaceItemIdentifier(id)
@@ -1569,7 +1583,19 @@ public class PreferencesSection: NSStackView {
     /// stack centres rows that don't declare their own width, which leaves
     /// custom rows (device lists) shrunk into the middle of the settings page.
     public func fillRowsWidth() {
-        self.container.alignment = .width
+        self.pinRowsToWidth = true
+        self.container.alignment = .leading
+        self.container.arrangedSubviews.forEach { self.pinRowWidth($0) }
+    }
+    
+    // NSStackView ignores `.width` as an alignment: rows keep their intrinsic
+    // width and sit in the middle of the card. Pin them to the inner width.
+    private func pinRowWidth(_ view: NSView) {
+        view.translatesAutoresizingMaskIntoConstraints = false
+        view.widthAnchor.constraint(
+            equalTo: self.container.widthAnchor,
+            constant: -(Constants.Settings.margin * 2)
+        ).isActive = true
     }
     
     public func add(_ view: NSView) {
@@ -1577,6 +1603,9 @@ public class PreferencesSection: NSStackView {
             self.container.addArrangedSubview(PreferencesSeparator())
         }
         self.container.addArrangedSubview(view)
+        if self.pinRowsToWidth {
+            self.pinRowWidth(view)
+        }
     }
     
     public func delete(_ id: String) {

@@ -206,6 +206,7 @@ internal class Preview: PreviewWrapper {
         self.processes = view
         
         let section = PreferencesSection(title: localizedString("Top processes"), [view])
+        section.fillRowsWidth()
         section.isHidden = self.numberOfProcesses == 0
         self.processesSection = section
         

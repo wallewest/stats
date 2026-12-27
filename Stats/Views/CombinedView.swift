@@ -617,6 +617,11 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate, NSPopoverDel
             popup.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -Self.detailPopoverPadding),
             popup.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: Self.detailPopoverPadding),
             popup.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -Self.detailPopoverPadding),
+            // Keep the panel at its designed width. Without this the popover
+            // took the content's fitting width instead: a long hint line made
+            // the whole panel widen (and cards stretch) on one opening, then
+            // shrink back on the next — the "zooming" panel.
+            popup.widthAnchor.constraint(equalToConstant: Self.detailContentWidth),
         ])
         let controller = NSViewController()
         controller.view = container
@@ -1624,7 +1629,7 @@ private class Popup: NSStackView, Popup_p, CLLocationManagerDelegate {
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] ?? ""
         let versionField = NSTextField(labelWithString: "\(version) (\(build))")
         versionField.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-        versionField.textColor = .secondaryLabelColor
+        versionField.textColor = panelLabelColor
 
         let settingsButton = NSButton(title: localizedString("Settings..."), target: self, action: #selector(self.openSettingsPanel))
         settingsButton.isBordered = false
@@ -2730,7 +2735,7 @@ private class Popup: NSStackView, Popup_p, CLLocationManagerDelegate {
     private func hintRow(_ text: String) -> NSView {
         let field = NSTextField(labelWithString: text)
         field.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-        field.textColor = .secondaryLabelColor
+        field.textColor = panelLabelColor
         field.alignment = .center
         field.heightAnchor.constraint(equalToConstant: 24).isActive = true
         return field
@@ -2752,7 +2757,7 @@ private class Popup: NSStackView, Popup_p, CLLocationManagerDelegate {
         // the hint inside the card.
         let field = NSTextField(wrappingLabelWithString: message)
         field.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-        field.textColor = .secondaryLabelColor
+        field.textColor = panelLabelColor
         field.alignment = .center
         field.lineBreakMode = .byWordWrapping
         field.isSelectable = false
@@ -2784,7 +2789,7 @@ private class Popup: NSStackView, Popup_p, CLLocationManagerDelegate {
             fallback.bezelStyle = .inline
             fallback.attributedTitle = NSAttributedString(string: secondary.title, attributes: [
                 .font: NSFont.systemFont(ofSize: 11, weight: .regular),
-                .foregroundColor: NSColor.secondaryLabelColor,
+                .foregroundColor: panelLabelColor,
             ])
             fallback.identifier = NSUserInterfaceItemIdentifier(secondary.target)
             fallback.setContentHuggingPriority(.required, for: .horizontal)

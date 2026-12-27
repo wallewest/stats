@@ -40,12 +40,14 @@ public class ProcessesView: NSStackView {
         
         self.orientation = .vertical
         self.distribution = .fill
-        self.setHuggingPriority(.required, for: .horizontal)
+        self.alignment = .leading
+        self.setHuggingPriority(.defaultLow, for: .horizontal)
         self.spacing = 0
         
         let header = self.makeRow(header: true)
         self.addArrangedSubview(header)
         self.header = header
+        self.pinRowWidth(header)
         self.setNumberOfProcesses(n)
     }
     
@@ -93,8 +95,17 @@ public class ProcessesView: NSStackView {
         for i in self.list.count..<count {
             let view = self.makeRow(alternate: i % 2 == 0)
             self.addArrangedSubview(view)
+            self.pinRowWidth(view)
             self.list.append(view)
         }
+    }
+    
+    // NSStackView has no usable "fill width" alignment on AppKit: pin every
+    // row (header included) to the list width so all columns line up and the
+    // list stops resizing as process names change length.
+    private func pinRowWidth(_ row: NSView) {
+        row.translatesAutoresizingMaskIntoConstraints = false
+        row.widthAnchor.constraint(equalTo: self.widthAnchor).isActive = true
     }
     
     public func setLock(_ newValue: Bool) {

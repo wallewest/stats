@@ -25,7 +25,8 @@ open class PreviewWrapper: NSStackView {
         
         self.orientation = .vertical
         self.distribution = .gravityAreas
-        self.setHuggingPriority(.required, for: .horizontal)
+        self.alignment = .leading
+        self.setHuggingPriority(.defaultLow, for: .horizontal)
         self.translatesAutoresizingMaskIntoConstraints = false
         self.spacing = Constants.Settings.margin
         
@@ -34,6 +35,16 @@ open class PreviewWrapper: NSStackView {
     
     required public init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+    
+    // Every section (cards, split rows, process lists) spans the preview's
+    // width. AppKit's NSStackView has no working `.width` alignment, so the
+    // sections are pinned explicitly; otherwise they keep their intrinsic
+    // width and reflow ("scale") whenever a reading changes width.
+    public override func addArrangedSubview(_ view: NSView) {
+        super.addArrangedSubview(view)
+        view.translatesAutoresizingMaskIntoConstraints = false
+        view.widthAnchor.constraint(equalTo: self.widthAnchor).isActive = true
     }
     
     deinit {
@@ -224,7 +235,14 @@ open class Window: NSStackView {
             bottom: Constants.Settings.margin,
             right: Constants.Settings.margin
         )
+        // The preview must span the whole pane, otherwise it sits centred at
+        // its intrinsic width and reflows whenever a reading changes width.
+        v.setContentHuggingPriority(.defaultLow, for: .horizontal)
         scrollView.stackView.addArrangedSubview(v)
+        v.widthAnchor.constraint(
+            equalTo: scrollView.stackView.widthAnchor,
+            constant: -(Constants.Settings.margin * 2)
+        ).isActive = true
         view.addSubview(scrollView)
         self.previewScrollView = scrollView
         
