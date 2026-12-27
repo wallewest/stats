@@ -237,14 +237,23 @@ public struct DiskSize {
     }
 }
 
-/// Caption colour for labels drawn on translucent surfaces (popovers, the
-/// combined panel, module portals). The system's `.secondaryLabelColor`
-/// resolves to a very low alpha in vibrant contexts (≈35% on macOS 26), so
-/// over a light backdrop seen through a popover it nearly disappears. Mixing
-/// 0.75 of the primary label colour keeps captions readable on both
-/// appearances while still sitting below values in the hierarchy.
+/// Caption colour for labels drawn on the combined panel's translucent cards.
+/// The system's `.secondaryLabelColor` resolves to a very low alpha in vibrant
+/// contexts (≈35% on macOS 26), so over a light backdrop seen through a
+/// popover it nearly disappears. Mixing 0.75 of the primary label colour keeps
+/// captions readable on both appearances while still sitting below values.
+///
+/// It must be a dynamic colour: `NSColor.labelColor.withAlphaComponent(_:)`
+/// freezes the appearance it was created in (black or white) and stops
+/// following a dark/light switch.
 public var panelLabelColor: NSColor {
-    NSColor.labelColor.withAlphaComponent(0.75)
+    NSColor(name: nil) { appearance in
+        var color = NSColor.labelColor
+        appearance.performAsCurrentDrawingAppearance {
+            color = NSColor.labelColor.withAlphaComponent(0.75)
+        }
+        return color
+    }
 }
 
 public class LabelField: NSTextField {
@@ -259,7 +268,7 @@ public class LabelField: NSTextField {
         self.canDrawSubviewsIntoLayer = true
         
         self.stringValue = label
-        self.textColor = panelLabelColor
+        self.textColor = .secondaryLabelColor
         self.alignment = .natural
         self.font = NSFont.systemFont(ofSize: size, weight: .regular)
         
@@ -468,6 +477,7 @@ public func portalRow(_ v: NSStackView, title: String, value: String = "", isSel
     
     let labelView: LabelField = LabelField(title)
     labelView.font = NSFont.systemFont(ofSize: 11, weight: .regular)
+    labelView.textColor = panelLabelColor
     
     let valueView: ValueField = ValueField(value)
     valueView.isSelectable = isSelectable
@@ -517,6 +527,7 @@ public func portalWithColorRow(_ v: NSStackView, color: NSColor, title: String) 
     
     let labelView: LabelField = LabelField(title)
     labelView.font = NSFont.systemFont(ofSize: 11, weight: .regular)
+    labelView.textColor = panelLabelColor
     
     let valueView: ValueField = ValueField()
     valueView.font = NSFont.systemFont(ofSize: 12, weight: .regular)
@@ -576,6 +587,7 @@ public func previewRow(_ view: NSStackView?, space: Bool = true, color: NSColor?
     
     let labelView: LabelField = LabelField(title)
     labelView.font = NSFont.systemFont(ofSize: 11, weight: .regular)
+    labelView.textColor = panelLabelColor
     let valueView: ValueField = ValueField(value)
     valueView.font = NSFont.systemFont(ofSize: 12, weight: .regular)
     
